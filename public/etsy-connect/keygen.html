@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- No external scripts and no network connections are allowed on this page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Encryption key generator</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f1117;color:#e8eaf0;margin:0;padding:20px;line-height:1.5}
+  main{max-width:520px;margin:0 auto}
+  button{display:block;width:100%;margin:10px 0;padding:14px;font-size:1rem;border:0;border-radius:10px;background:#f1641e;color:#fff}
+  textarea{width:100%;box-sizing:border-box;font-family:monospace;font-size:1rem;padding:10px;border-radius:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Encryption key generator</h1>
+  <p>Makes a random 64-character key inside this browser. It is not sent or saved anywhere. Copy it to your password manager and to the Cloudflare secret, then close this page. Never paste it into a chat or GitHub.</p>
+  <button id="make">Generate key</button>
+  <textarea id="out" rows="3" readonly autocomplete="off" spellcheck="false"></textarea>
+</main>
+<script>
+  document.getElementById("make").addEventListener("click", function () {
+    var bytes = crypto.getRandomValues(new Uint8Array(32));
+    var out = document.getElementById("out");
+    out.value = Array.from(bytes, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    out.select();
+  });
+</script>
+</body>
+</html>
