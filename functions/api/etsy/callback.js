@@ -16,6 +16,7 @@ import {
   ETSY_REDIRECT_URI, exchangeAuthorizationCode, parseCallbackParams
 } from "../../_shared/etsy-oauth.js";
 import { consumeOAuthState, saveConnection } from "../../_shared/etsy-store.js";
+import { hasCurrentConsent } from "../../_shared/etsy-consent.js";
 import {
   authorizePost, clearedCookie, configProblem, isAppOrigin, json, keystring,
   logProblem, readBindingCookie, redirect
@@ -79,6 +80,9 @@ export async function onRequestPost(context) {
     if (flow.userId !== auth.userId) return done("wrong_account");
 
     if (!params.ok) return done(params.reason === "denied" ? "denied" : "failed");
+
+    // Withdrawn, or the required version changed, since the flow was started.
+    if (!(await hasCurrentConsent(env.DB, auth.userId))) return done("consent_required");
 
     const tokens = await exchangeAuthorizationCode({
       clientId: keystring(env),

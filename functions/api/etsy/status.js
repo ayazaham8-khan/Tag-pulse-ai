@@ -1,13 +1,15 @@
 /**
  * POST /api/etsy/status
- * Returns the signed-in user's own connection status. Never returns tokens.
+ * Returns the signed-in user's own connection and consent status. Never
+ * returns tokens.
  *
  * Optional body {"action":"refresh"} forces one token refresh, so rotation can
- * be tested live by the allowed owner account. No shop or listing data is
- * requested from Etsy.
+ * be tested live by the allowed owner account. Refresh requires current
+ * consent. No shop or listing data is requested from Etsy.
  */
 
 import { getConnectionStatus, refreshConnection } from "../../_shared/etsy-store.js";
+import { ETSY_CONSENT_VERSION, hasCurrentConsent } from "../../_shared/etsy-consent.js";
 import {
   authorizePost, configProblem, json, keystring, logProblem
 } from "../../_shared/etsy-http.js";
@@ -28,13 +30,16 @@ export async function onRequestPost(context) {
 
   try {
     const problem = await configProblem(env);
+    const consented = await hasCurrentConsent(env.DB, auth.userId);
     let refresh;
 
     if (wantsRefresh) {
       if (problem) return json({ error: "etsy_not_configured", reason: problem }, 503);
-      const work = refreshConnection(env.DB, env, {
-        userId: auth.userId, clientId: keystring(env), force: true
-      });
+      const work = consented
+        ? refreshConnection(env.DB, env, {
+            userId: auth.userId, clientId: keystring(env), force: true
+          })
+        : Promise.resolve({ result: "consent_required" });
       // A rotated token must be saved even if the browser goes away.
       if (context.waitUntil) context.waitUntil(work.catch(() => {}));
       refresh = await work;
@@ -44,6 +49,7 @@ export async function onRequestPost(context) {
       configured: !problem,
       ...(problem ? { reason: problem } : {}),
       connection: await getConnectionStatus(env.DB, auth.userId),
+      consent: { current: consented, required_version: ETSY_CONSENT_VERSION },
       ...(refresh ? { refresh } : {})
     });
   } catch (err) {
