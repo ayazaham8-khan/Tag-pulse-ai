@@ -2111,6 +2111,7 @@ body:not(.authenticated) .visitor-pricing-note{ display:block; }
     <button type="button" id="feedbackLink">Feedback</button>
   </div>
   <p class="fine">TagPulse AI · Contact: <a href="mailto:tagpulse.ai@gmail.com">tagpulse.ai@gmail.com</a> · Phone: <a href="tel:+923451056839">+92 345 1056839</a></p>
+  <p class="fine">The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.</p>
 </footer>
 
 <!-- ============================================================
@@ -2357,6 +2358,10 @@ body:not(.authenticated) .visitor-pricing-note{ display:block; }
 
       <div id="accountStep" class="hidden">
         <p id="accountEmail" class="auth-account-email"></p>
+        <div id="etsyAccountEntry" class="hidden">
+          <p id="etsyAccountStatus" class="auth-account-email" role="status"></p>
+          <a class="btn auth-secondary-btn" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box;margin-bottom:10px" href="/etsy-connect/">Manage Etsy connection</a>
+        </div>
         <button type="button" class="btn auth-secondary-btn" id="signOutBtn">Sign out</button>
       </div>
 
@@ -2374,9 +2379,10 @@ body:not(.authenticated) .visitor-pricing-note{ display:block; }
      ============================================================ -->
 <div id="toast" role="status" aria-live="polite"><span class="dot"></span><span id="toastMsg"></span></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="https://app.lemonsqueezy.com/js/lemon.js"></script>
 <script src="shop-health-audit.js"></script>
+<script src="etsy-integration.js"></script>
 <script>
 (function(){
   'use strict';
@@ -3103,6 +3109,7 @@ body:not(.authenticated) .visitor-pricing-note{ display:block; }
     accountStep.classList.remove("hidden");
     accountEmail.textContent = authUser.email || "";
     hideAuthError();
+    window.TagPulseEtsy?.onAccountOpen(authSession?.access_token);
   });
 
   sendOtpBtn.addEventListener("click", sendAuthOtp);

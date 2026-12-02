@@ -1,0 +1,13 @@
+# Applies to static files only. Pages Functions responses (/api/*) are not
+# affected by this file and set their own headers.
+
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# A second, stricter policy for the Etsy page; both policies are enforced.
+/etsy-connect/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js; style-src 'self'; img-src 'self'; connect-src 'self' https://sjhjoapislwdhtqpbotz.supabase.co; form-action 'none'
