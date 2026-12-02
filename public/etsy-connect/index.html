@@ -5,207 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Etsy Connection (owner test) — TagPulse AI</title>
-<style>
-  body{font-family:system-ui,sans-serif;background:#0f1117;color:#e8eaf0;margin:0;padding:20px;line-height:1.5}
-  main{max-width:520px;margin:0 auto}
-  h1{font-size:1.3rem}
-  button{display:block;width:100%;margin:10px 0;padding:14px;font-size:1rem;border:0;border-radius:10px;background:#f1641e;color:#fff}
-  button.alt{background:#2a2f3d}
-  button:disabled{opacity:.5}
-  .box{background:#171a23;border-radius:10px;padding:14px;margin:12px 0;white-space:pre-wrap;word-break:break-word}
-  .fine{font-size:.85rem;color:#9aa0ae}
-  a{color:#8ab4ff}
-</style>
+<title>Etsy connection — TagPulse AI</title>
+<link rel="stylesheet" href="/etsy-connect/etsy-connect.css">
 </head>
 <body>
+<header><a class="brand" href="/">TagPulse AI</a><a href="/">&larr; Back</a></header>
 <main>
-  <h1>Etsy Connection (owner test)</h1>
-  <p class="box">Connecting asks Etsy for one permission, <b>shops_r</b>: "See a member's shop description, messages and sections, even if not (yet) public."
-In this test TagPulse AI stores only your encrypted Etsy tokens, your numeric Etsy user ID, the granted permission and timestamps. It does not read shop or listing data and sends nothing from Etsy to any AI service.</p>
+  <h1>Etsy connection</h1>
+  <p id="message" class="box" role="status">Checking sign-in…</p>
 
-  <div id="message" class="box" role="status">Checking sign-in…</div>
-  <div id="details" class="box" hidden></div>
+  <section id="connected" class="card" hidden>
+    <h2 id="connectedTitle">Etsy account connected</h2>
+    <p id="details" class="details"></p>
+    <p>If you approved with the wrong account, press Disconnect, sign in to the correct account on Etsy, and connect again.</p>
+    <button type="button" id="statusBtn" class="alt">Check status</button>
+    <button type="button" id="refreshBtn" class="alt">Test token refresh</button>
+  </section>
 
-  <button id="connectBtn" disabled>Connect Etsy</button>
-  <button id="statusBtn" class="alt" disabled>Check status</button>
-  <button id="refreshBtn" class="alt" disabled>Test token refresh</button>
-  <button id="disconnectBtn" class="alt" disabled>Disconnect</button>
+  <section id="confirm" class="card" hidden>
+    <h2>Confirm before connecting Etsy</h2>
+    <p>Signed in to TagPulse as: <strong id="email"></strong><br>This is your TagPulse account. It does not identify your Etsy account.</p>
+    <p>The Etsy account you use on Etsy to approve access is the one that will be connected. TagPulse does not read or verify its email, username or shop name.</p>
+    <h3>Permission you grant on Etsy</h3>
+    <p><b>shops_r</b>: "See a member's shop description, messages and sections, even if not (yet) public."</p>
+    <h3>What TagPulse currently retrieves</h3>
+    <p><strong>No shop, listing, message or transaction data.</strong> TagPulse stores your encrypted Etsy tokens, numeric Etsy user ID, the permission, connection status, timestamps and your consent record. Nothing obtained through Etsy's API is sent to any AI service.</p>
+    <label><input type="checkbox" id="accountCheck" autocomplete="off"><span>I will check which Etsy account I am using, and I want to connect that account to this TagPulse account.</span></label>
+    <label><input type="checkbox" id="termsCheck" autocomplete="off"><span>I agree to the <a href="/terms#etsy" target="_blank" rel="noopener">Terms &amp; Conditions</a> and <a href="/privacy#etsy" target="_blank" rel="noopener">Privacy Policy</a>, including the Etsy sections, and authorize TagPulse AI to store my encrypted Etsy tokens, numeric Etsy user ID and permission scope to keep this connection.</span></label>
+    <button type="button" id="connectBtn" disabled>Continue to Etsy</button>
+  </section>
 
-  <p class="fine"><a href="/">Back to TagPulse AI</a> (sign in there first)</p>
-  <p class="fine">The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.</p>
+  <section id="manage" hidden>
+    <button type="button" id="disconnectBtn" class="alt">Disconnect and withdraw consent</button>
+  </section>
 </main>
-
-<script>
-  // Runs before any external script: take the values Etsy returned out of the
-  // address bar. They are kept in memory only.
-  window.tpEtsyReturn = window.location.hash.slice(1);
-  if (window.tpEtsyReturn) {
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-  }
-</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-(function () {
-  "use strict";
-
-  // Same public values as the main page, so the existing sign-in is reused.
-  var SUPABASE_URL = "https://sjhjoapislwdhtqpbotz.supabase.co";
-  var SUPABASE_PUBLISHABLE_KEY = "sb_publishable_GwuI7pu4wcqiJUIZlG6lmg_WKpE-16M";
-  var AUTHORIZE_PREFIX = "https://www.etsy.com/oauth/connect?";
-
-  var RESULTS = {
-    connected: "Etsy connected.",
-    wrong_account: "You are signed in to a different TagPulse account than the one that started this. Nothing was saved. Press Connect again.",
-    denied: "Access was not granted on Etsy.",
-    expired: "This connection attempt expired, was already used, or was started in another browser. Please try again.",
-    account_in_use: "That Etsy account is already connected to another TagPulse account.",
-    cancelled: "This attempt was cancelled by a disconnect or a newer attempt.",
-    not_configured: "Etsy is not configured on the server yet.",
-    failed: "Connection failed. Please try again."
-  };
-  var ERRORS = {
-    unauthorized: "Please sign in on the main TagPulse AI page, then reload this page.",
-    etsy_not_enabled_for_account: "Etsy connection is not enabled for this account.",
-    etsy_not_configured: "Etsy is not configured on the server yet.",
-    wrong_origin: "Open this page on tag-pulse-ai.pages.dev (not a preview link)."
-  };
-
-  var $ = function (id) { return document.getElementById(id); };
-  var buttons = ["connectBtn", "statusBtn", "refreshBtn", "disconnectBtn"].map($);
-  var client = null;
-
-  function say(text) { $("message").textContent = text; }
-  function busy(on) { buttons.forEach(function (b) { b.disabled = on; }); }
-
-  async function call(path, body) {
-    var session = (await client.auth.getSession()).data.session;
-    if (!session) return { ok: false, data: { error: "unauthorized" } };
-    var res = await fetch(path, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + session.access_token
-      },
-      credentials: "same-origin",
-      cache: "no-store",
-      body: JSON.stringify(body || {})
-    });
-    var data = {};
-    try { data = await res.json(); } catch (_) {}
-    return { ok: res.ok, data: data };
-  }
-
-  function describeError(data) {
-    var text = ERRORS[data.error] || "Request failed (" + (data.error || "unknown") + ").";
-    return data.reason ? text + " Reason: " + data.reason : text;
-  }
-
-  function time(seconds) { return new Date(seconds * 1000).toLocaleString(); }
-
-  function show(data) {
-    var c = data.connection || {};
-    var lines = ["Server configured: " + (data.configured ? "yes" : "no (" + data.reason + ")")];
-    if (!c.connected) {
-      lines.push("Etsy: not connected");
-    } else {
-      lines.push(
-        "Etsy: " + (c.status === "active" ? "connected" : "reconnect required"),
-        "Etsy user ID: " + c.etsyUserId,
-        "Permission: " + (c.scopes || "(not reported)"),
-        "Access token expires: " + time(c.accessExpiresAt),
-        "Last updated: " + time(c.updatedAt)
-      );
-    }
-    if (data.refresh) {
-      lines.push("Refresh test: " + data.refresh.result +
-        (data.refresh.reason ? " (" + data.refresh.reason + ")" : ""));
-    }
-    $("details").textContent = lines.join("\n");
-    $("details").hidden = false;
-  }
-
-  async function run(action) {
-    busy(true);
-    try {
-      await action();
-    } catch (_) {
-      say("Network error. Please try again.");
-    }
-    busy(false);
-  }
-
-  async function loadStatus(body) {
-    var r = await call("/api/etsy/status", body);
-    if (!r.ok) { $("details").hidden = true; say(describeError(r.data)); return false; }
-    show(r.data);
-    return true;
-  }
-
-  $("connectBtn").addEventListener("click", function () {
-    run(async function () {
-      say("Opening Etsy…");
-      var r = await call("/api/etsy/connect");
-      var url = r.data.authorization_url;
-      if (!r.ok || typeof url !== "string" || url.indexOf(AUTHORIZE_PREFIX) !== 0) {
-        say(describeError(r.data));
-        return;
-      }
-      window.location.assign(url);
-    });
-  });
-
-  $("statusBtn").addEventListener("click", function () {
-    run(async function () { if (await loadStatus()) say("Status updated."); });
-  });
-
-  $("refreshBtn").addEventListener("click", function () {
-    run(async function () {
-      if (await loadStatus({ action: "refresh" })) say("Refresh test finished.");
-    });
-  });
-
-  $("disconnectBtn").addEventListener("click", function () {
-    if (!window.confirm("Remove the stored Etsy connection?")) return;
-    run(async function () {
-      var r = await call("/api/etsy/disconnect");
-      if (!r.ok) { say(describeError(r.data)); return; }
-      await loadStatus();
-      say("Disconnected from TagPulse AI. To remove the app's access on Etsy too, check the connected apps in your Etsy account settings.");
-    });
-  });
-
-  run(async function () {
-    if (window.top !== window.self) { say("Open this page directly, not inside a frame."); return new Promise(function () {}); }
-
-    var returned = new URLSearchParams(window.tpEtsyReturn || "");
-    window.tpEtsyReturn = "";
-    var result = new URLSearchParams(window.location.search).get("etsy");
-    // "connected" is only ever believed when the server answers it below.
-    if (result === "connected") result = null;
-    if (result !== null) window.history.replaceState(null, "", window.location.pathname);
-
-    if (!window.supabase) { say("Sign-in library did not load. Reload the page."); return; }
-    client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
-    });
-
-    var failure = null;
-    if (returned.has("state")) {
-      say("Finishing connection…");
-      var body = {};
-      returned.forEach(function (value, name) { body[name] = value; });
-      var r = await call("/api/etsy/callback", body);
-      if (r.ok) result = r.data.result;
-      else failure = describeError(r.data) + " Then press Connect again.";
-    }
-
-    var loaded = await loadStatus();
-    if (failure) say(failure);
-    else if (result !== null && Object.prototype.hasOwnProperty.call(RESULTS, result)) say(RESULTS[result]);
-    else if (loaded) say("Ready.");
-  });
-})();
-</script>
+<footer>
+  <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms &amp; Conditions</a></p>
+  <p>The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy.</p>
+</footer>
+<script src="/etsy-connect/early.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="/etsy-connect/etsy-connect.js"></script>
 </body>
 </html>
