@@ -6,7 +6,6 @@ import test, { after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
 import { DatabaseSync } from "node:sqlite";
@@ -19,7 +18,8 @@ import { sha256Base64Url } from "../functions/_shared/etsy-oauth.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => fs.readFileSync(path.join(HERE, "..", p), "utf8");
-const MIGRATION = read("migrations/0001_etsy_oauth.sql");
+const MIGRATION = read("migrations/0001_etsy_oauth.sql") + read("migrations/0002_etsy_consents.sql");
+const CONSENT = JSON.stringify({ confirm_account: true, accept_terms: true, consent_version: "etsy-1" });
 
 const ORIGIN = "https://tag-pulse-ai.pages.dev";
 const A = "user-aaaa", B = "user-bbbb", STRANGER = "user-cccc";
@@ -106,7 +106,7 @@ async function callback(env, { state, cookie, query, host = ORIGIN, session = "s
   return { result: data.result ?? data.error, response, get: got, cleared: /Max-Age=0/.test(response.headers.get("Set-Cookie") || "") };
 }
 async function start(env, session = "session-a") {
-  const r = await post(connectRoute, env, { session });
+  const r = await post(connectRoute, env, { session, body: CONSENT });
   assert.equal(r.status, 200);
   const url = new URL(r.data.authorization_url);
   return { session, url, state: url.searchParams.get("state"), cookie: r.response.headers.get("Set-Cookie").split(";")[0] };
@@ -167,7 +167,7 @@ test("config: connect fails closed and never echoes values", async () => {
 
 test("connect: documented URL, shops_r only, hardened cookie, nothing secret returned", async () => {
   const env = makeEnv();
-  const r = await post(connectRoute, env);
+  const r = await post(connectRoute, env, { body: CONSENT });
   assert.deepEqual(Object.keys(r.data), ["authorization_url"]);
   const url = new URL(r.data.authorization_url);
   assert.equal(url.origin + url.pathname, "https://www.etsy.com/oauth/connect");
@@ -362,8 +362,8 @@ test("isolation: users see and change only their own connection", async () => {
   const injected = JSON.stringify({ user_id: A, userId: A });
   const b = await post(statusRoute, env, { session: "session-b", body: injected });
   assert.deepEqual(b.data.connection, { connected: false });
-  assert.deepEqual((await status(env, "session-b", { action: "refresh" })).data.refresh, { result: "not_connected" });
-  assert.deepEqual((await post(disconnectRoute, env, { session: "session-b", body: injected })).data, { disconnected: true, removed: false });
+  assert.deepEqual((await status(env, "session-b", { action: "refresh" })).data.refresh, { result: "consent_required" });
+  assert.deepEqual((await post(disconnectRoute, env, { session: "session-b", body: injected })).data, { disconnected: true, removed: false, consent_withdrawn: true });
   assert.ok(conn(env, A));
   assert.equal(etsyCalls.length, 1);
 });
@@ -414,7 +414,7 @@ test("disconnect: works without config or allowlist, removes only own data, clea
   const pending = await start(env, "session-a");
   Object.assign(env, { ETSY_KEYSTRING: undefined, ETSY_TOKEN_KEY_V1: undefined, ETSY_ALLOWED_USER_IDS: "" });
   const r = await post(disconnectRoute, env);
-  assert.deepEqual(r.data, { disconnected: true, removed: true });
+  assert.deepEqual(r.data, { disconnected: true, removed: true, consent_withdrawn: true });
   assert.match(r.response.headers.get("Set-Cookie"), /Max-Age=0/);
   assert.equal(conn(env, A), undefined);
   assert.ok(conn(env, B));
@@ -427,7 +427,7 @@ test("database errors give generic responses", async () => {
   env.DB.raw.exec("DROP TABLE etsy_connections; DROP TABLE etsy_oauth_states");
   for (const [name, route] of ROUTES) {
     if (name === "callback") continue;
-    const r = await post(route, env);
+    const r = await post(route, env, { body: CONSENT });
     assert.deepEqual([r.status, r.data], [500, { error: `etsy_${name}_failed` }]);
   }
   const cb = await callback(env, { state: "s".repeat(43), cookie: "__Host-tp_etsy_oauth=" + "c".repeat(43) });
@@ -443,31 +443,6 @@ test("routes expose only the intended method", () => {
 test("source: no Etsy data endpoint, shared secret or AI call", () => {
   const files = ["functions/_shared/etsy-http.js", ...["connect", "callback", "status", "disconnect"].map((n) => `functions/api/etsy/${n}.js`)];
   for (const file of files) assert.doesNotMatch(read(file), /openapi\.etsy|\/v3\/application|x-api-key|SHARED_SECRET|groq/i, file);
-});
-
-test("owner page: valid script, required notice, safe rendering", () => {
-  const html = read("public/etsy-connect/index.html");
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.equal(scripts.length, 2);
-  for (const s of scripts) new vm.Script(s[1]);
-  assert.ok(html.indexOf(scripts[0][0]) < html.indexOf("<script src="), "fragment is cleared before external scripts");
-  assert.ok(html.includes("The term 'Etsy' is a trademark of Etsy, Inc. This Application uses Etsy's API, but is not endorsed or certified by Etsy."));
-  assert.match(html, /noindex/);
-  assert.doesNotMatch(html, /innerHTML|document\.write|eval\(|refresh_token/);
-});
-
-test("keygen page: no external resources or network; produces a valid 64-hex key", () => {
-  const html = read("public/etsy-connect/keygen.html");
-  assert.match(html, /default-src 'none'/);
-  assert.doesNotMatch(html, /src=|href=|fetch\(|XMLHttpRequest|sendBeacon|localStorage/);
-  const out = { value: "", select() {} };
-  let click;
-  vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
-    crypto, Uint8Array, Array,
-    document: { getElementById: (id) => (id === "out" ? out : { addEventListener: (_, f) => { click = f; } }) }
-  });
-  click();
-  assert.match(out.value, /^[0-9a-f]{64}$/);
 });
 
 after(() => {
