@@ -72,7 +72,7 @@ footer{border-top:1px solid var(--border);padding:22px 20px 34px;text-align:cent
   <div class="page-head">
     <p class="eyebrow">Legal</p>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: <time datetime="2026-11-19">November 19, 2026</time></p>
+    <p class="updated">Last updated: <time datetime="2026-12-01">December 1, 2026</time></p>
     <nav class="legal-tabs" aria-label="Legal pages">
       <a href="/privacy" aria-current="page">Privacy Policy</a>
       <a href="/terms">Terms &amp; Conditions</a>
@@ -95,6 +95,8 @@ footer{border-top:1px solid var(--border);padding:22px 20px 34px;text-align:cent
 <p>When a generation completes, our server records the generated result against a request identifier and your account identifier. This is used so that a repeated or interrupted request can return the same result without being charged twice. We do not currently apply an automatic deletion schedule to these records (see Retention).</p>
 <h3>Credit, usage and purchase records</h3>
 <p>Our database stores, linked to your account identifier: your remaining free or paid credit balance, a record that a generation took place (account identifier and timestamp, not the text), and, for paid plans, license and purchase details such as a hashed license key (we do not store the license key itself in readable form), its status, the credits granted and used, and product or order identifiers supplied by the payment provider.</p>
+<h3>Etsy connection (optional)</h3>
+<p>If you connect an Etsy account, we store the connection and consent information described in section 4A.</p>
 <h3>Feedback you send</h3>
 <p>If you use the feedback form, your message, the feedback type and the optional email address you enter are sent to us by email through an email delivery provider. We do not store the message in our database. To limit abuse we store a salted, hashed form of your network address with a timestamp, not the address itself.</p>
 <h3>Technical information</h3>
@@ -112,12 +114,32 @@ footer{border-top:1px solid var(--border);padding:22px 20px 34px;text-align:cent
 <section id="ai"><h2>4. AI processing and third-party AI providers</h2>
 <p>To generate results, the text you submit is sent to Groq, which runs the AI models we use. Groq processes that content under its own terms and privacy policy, and we do not control how it handles data on its side. Please do not enter passwords, payment details or other sensitive personal information into the tool.</p></section>
 
+<section id="etsy"><h2>4A. Etsy connection</h2>
+<p>Connecting Etsy is optional and currently limited to invited accounts. The Etsy account that gets connected is the one you are signed in to on Etsy when you approve access. We do not read or verify its email address, username or shop name.</p>
+<h3>What the permission allows on Etsy</h3>
+<p>We request one permission, shops_r, which Etsy describes as: &ldquo;See a member's shop description, messages and sections, even if not (yet) public.&rdquo; Granting it gives our application permission on Etsy to access that information.</p>
+<h3>What TagPulse AI currently retrieves</h3>
+<p><strong>We do not currently retrieve any shop, listing, message or transaction data from Etsy.</strong> The only requests our server makes to Etsy exchange and refresh sign-in tokens. Etsy&rsquo;s reply contains the tokens, which include your numeric Etsy user ID, their lifetime and, where Etsy sends it, the granted permission.</p>
+<h3>What we store</h3>
+<ul>
+<li>Your access and refresh tokens, encrypted.</li>
+<li>Your numeric Etsy user ID, the granted permission, connection status and timestamps, linked to your account identifier.</li>
+<li>Temporary sign-in flow data (hashed values and an encrypted one-time verification value) that is valid for 10 minutes.</li>
+<li>Your consent record: account identifier, consent version, the permission shown to you, and when you accepted or withdrew. We do not store your network address or device details in it.</li>
+</ul>
+<p>A short-lived authorization code from Etsy passes through the web address during connection and may appear in our hosting provider&rsquo;s request logs.</p>
+<h3>How we use it</h3>
+<p>Only to create, maintain and end your connection. We do not send data obtained through Etsy&rsquo;s API to Groq or any other AI provider, and we do not use it for analytics, competitor research or model training. Text you type or paste into our generator is a separate matter and is processed as described in section 4. Any new use of Etsy data will require an updated policy, your new consent and, where required, Etsy&rsquo;s written authorization.</p>
+<h3>Disconnecting and withdrawing consent</h3>
+<p>&ldquo;Disconnect and withdraw consent&rdquo; deletes the stored tokens, Etsy user ID and temporary flow data, and marks your consent as withdrawn. The consent record is kept as proof of what was accepted and withdrawn. Disconnecting here does not by itself revoke the application&rsquo;s access in your Etsy account; check your Etsy account settings for that. Etsy handles your information under its own privacy policy.</p></section>
+
 <section id="providers"><h2>5. Service providers</h2>
 <p>We rely on the following providers to run TagPulse AI. They process information on our behalf or as independent services and have their own privacy policies.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Provider</th><th>Purpose</th><th>Information involved</th></tr></thead>
 <tbody>
-<tr><td>Cloudflare (Pages, Functions, D1)</td><td>Hosting, server functions and our database</td><td>Requests to the site, account identifiers, credit and license records, completed generation records</td></tr>
+<tr><td>Cloudflare (Pages, Functions, D1)</td><td>Hosting, server functions and our database</td><td>Requests to the site, account identifiers, credit and license records, completed generation records, encrypted Etsy tokens, Etsy connection and consent records</td></tr>
+<tr><td>Etsy (optional connection)</td><td>Authorizing and maintaining your Etsy connection</td><td>Authorization codes and tokens exchanged between your browser, our server and Etsy</td></tr>
 <tr><td>Supabase</td><td>Authentication and accounts</td><td>Email address, account identifier, session</td></tr>
 <tr><td>Google (optional sign-in)</td><td>&ldquo;Continue with Google&rdquo; sign-in, via Supabase</td><td>Identity details Google shares for sign-in, such as your email address</td></tr>
 <tr><td>Groq</td><td>AI text generation</td><td>The prompt built from your inputs</td></tr>
@@ -138,17 +160,19 @@ footer{border-top:1px solid var(--border);padding:22px 20px 34px;text-align:cent
 <li><strong>Credit and Pro display cache</strong> (local storage): for display only. The server is authoritative.</li>
 <li><strong>License key</strong> (local storage): if you activate a license key manually, it is kept in your browser on that device.</li>
 <li><strong>Google sign-in flag</strong> (session storage): a temporary flag used while you return from Google sign-in.</li>
+<li><strong>Etsy security cookie</strong> (<code>__Host-tp_etsy_oauth</code>): set only when you start connecting Etsy, to tie the attempt to your browser. It expires after 10 minutes and is removed after a successful connection or a disconnect.</li>
 </ul>
 <p>Signing out clears the display cache for credits and Pro status. You can remove all remaining stored data at any time by clearing your browser&rsquo;s site data. Third-party scripts we load (for example checkout or affiliate scripts) may use their own cookies or storage under their own policies.</p></section>
 
 <section id="retention"><h2>8. Data retention</h2>
-<p>We have not set fixed retention periods for every type of record. In general: account records are kept while your account exists; credit, license and usage records are kept for as long as needed to operate your account, prevent duplicate charges or misuse, and handle purchases and refund requests; completed generation records are currently kept until we delete them; feedback emails remain in our mailbox until we delete them. Data in your own browser stays there until you clear it. You can ask us to delete your data (see section 10).</p></section>
+<p>We have not set fixed retention periods for every type of record. In general: account records are kept while your account exists; credit, license and usage records are kept for as long as needed to operate your account, prevent duplicate charges or misuse, and handle purchases and refund requests; completed generation records are currently kept until we delete them; feedback emails remain in our mailbox until we delete them. Etsy tokens and connection details are kept until you disconnect. Expired Etsy sign-in flow data is deleted when you disconnect or at a later connection attempt. Etsy consent records are kept after disconnection; we have not set a fixed period for them. Data in your own browser stays there until you clear it. You can ask us to delete your data (see section 10).</p></section>
 
 <section id="security"><h2>9. Data security</h2>
 <p>We take reasonable steps to protect information, including: connections to the service over HTTPS; verifying your sign-in token on our server for credit-related actions; keeping credit balances on the server rather than trusting your browser; storing license keys only as one-way hashes; and keeping our secret keys on the server rather than in your browser. No method of transmission or storage is completely secure, and we cannot guarantee absolute security. We do not claim any security certification.</p></section>
 
 <section id="rights"><h2>10. Your choices and privacy requests</h2>
-<p>You can ask us to tell you what account information we hold about you, to correct it, or to delete it, by emailing <a href="mailto:tagpulse.ai@gmail.com">tagpulse.ai@gmail.com</a> from the email address on your account. We may need to confirm your identity first, and we may keep records we are required to keep or need for security, fraud prevention or to resolve disputes. Depending on where you live, local law may give you additional rights, and we will consider requests made under those laws. You can sign out at any time and clear your browser storage yourself.</p></section>
+<p>You can ask us to tell you what account information we hold about you, to correct it, or to delete it, by emailing <a href="mailto:tagpulse.ai@gmail.com">tagpulse.ai@gmail.com</a> from the email address on your account. We may need to confirm your identity first, and we may keep records we are required to keep or need for security, fraud prevention or to resolve disputes. Depending on where you live, local law may give you additional rights, and we will consider requests made under those laws. You can sign out at any time and clear your browser storage yourself.</p>
+<p>You can disconnect Etsy and withdraw your Etsy consent at any time on the <a href="/etsy-connect/">Etsy connection page</a>, and you can ask us by email to delete your Etsy records, including the consent record.</p></section>
 
 <section id="children"><h2>11. Children</h2>
 <p>TagPulse AI is intended for sellers and is not directed to children.</p></section>
